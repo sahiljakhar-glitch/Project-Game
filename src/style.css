@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #101b20; }
+canvas { position: absolute; inset: 0; display: block; }
+.hud { position: absolute; z-index: 2; top: 22px; left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: center; color: #fff; pointer-events: none; text-shadow: 0 2px 12px #172126; }
+.brand { font-size: 17px; font-weight: 900; letter-spacing: .14em; }
+.brand span { color: #d8a85d; }
+.hint { font-size: 10px; letter-spacing: .16em; opacity: .8; }
+.loading { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; color: white; background: #101b20; }
+#touch-controls { position: absolute; z-index: 3; inset: auto 22px 22px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
+#touch-controls button { width: 58px; height: 58px; border: 1px solid #ffffff55; border-radius: 16px; background: #102027aa; color: white; font-size: 22px; touch-action: none; pointer-events: auto; backdrop-filter: blur(8px); }
+#touch-controls button:active { background: #c38d45dd; }
+.pedals { display: flex; gap: 10px; }
+@media (min-width: 900px) { #touch-controls { opacity: .45; } }
+@media (max-width: 600px) { .hud { top: 16px; left: 16px; right: 16px; } .hint { font-size: 8px; } #touch-controls button { width: 54px; height: 54px; } }
