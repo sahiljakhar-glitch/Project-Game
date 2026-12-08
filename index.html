@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101b20" />
+    <meta name="description" content="OFFROAD LEGENDS — a 3D off-road driving adventure." />
+    <title>OFFROAD LEGENDS</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="hud">
+        <div class="brand">OFFROAD <span>LEGENDS</span></div>
+        <div class="hint">WASD / ARROW KEYS TO DRIVE</div>
+      </div>
+      <div id="touch-controls" aria-label="Touch driving controls">
+        <button data-control="left" aria-label="Steer left">◀</button>
+        <div class="pedals">
+          <button data-control="forward" aria-label="Accelerate">▲</button>
+          <button data-control="back" aria-label="Reverse">▼</button>
+        </div>
+        <button data-control="right" aria-label="Steer right">▶</button>
+      </div>
+      <div class="loading" id="loading">Preparing the trail…</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
