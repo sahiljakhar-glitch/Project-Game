@@ -1,4 +1,5 @@
 name: Deploy game to GitHub Pages
+# Public repository deployment
 
 on:
   push:
