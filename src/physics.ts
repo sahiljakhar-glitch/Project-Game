@@ -133,14 +133,16 @@ export class OffroadPhysics {
       }
 
       // Front axle steering rotates the tyre force direction with the steering input.
-      const steerAngle = i >= 2 ? steering * 0.42 : 0;
+      const steerAngle = i % 2 === 0 ? steering * 0.42 : 0;
       const wheelForward = this.forward.clone().applyAxisAngle(this.up, steerAngle).normalize();
       const wheelRight = this.right.clone().applyAxisAngle(this.up, steerAngle).normalize();
       const longitudinalSpeed = this.pointVelocity.dot(wheelForward);
       const lateralSpeed = this.pointVelocity.dot(wheelRight);
 
       let driveForce = throttle * ENGINE_FORCE_PER_WHEEL;
-      if (throttle < 0 && longitudinalSpeed > 0.5) {
+      if (Math.abs(throttle) < 0.01) {
+        driveForce = THREE.MathUtils.clamp(-longitudinalSpeed * 140, -900, 900);
+      } else if (throttle < 0 && longitudinalSpeed > 0.5) {
         driveForce = -Math.min(ENGINE_FORCE_PER_WHEEL * 1.8, longitudinalSpeed * 950);
       } else if (throttle > 0 && longitudinalSpeed < -0.5) {
         driveForce = Math.min(ENGINE_FORCE_PER_WHEEL * 1.8, -longitudinalSpeed * 950);
@@ -160,6 +162,8 @@ export class OffroadPhysics {
   step(delta: number, throttle: number, steering: number): void {
     this.accumulator = Math.min(this.accumulator + Math.min(delta, 0.05), FIXED_STEP * 4);
     while (this.accumulator >= FIXED_STEP) {
+      this.chassis.resetForces(true);
+      this.chassis.resetTorques(true);
       this.applyWheelForces(throttle, steering);
       this.world.step();
       this.accumulator -= FIXED_STEP;
@@ -168,7 +172,8 @@ export class OffroadPhysics {
 
   syncVisual(
     vehicle: THREE.Group,
-    wheelMeshes: THREE.Mesh[],
+    wheelMeshes: THREE.Group[],
+    wheelPivots: THREE.Group[],
     frontWheelPivots: THREE.Group[],
     steering: number,
     delta: number,
@@ -178,17 +183,17 @@ export class OffroadPhysics {
     vehicle.position.set(position.x, position.y - CHASSIS_CENTER_HEIGHT, position.z);
     vehicle.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
 
+    const velocity = this.chassis.linvel();
+    this.forward.set(0, 0, -1).applyQuaternion(vehicle.quaternion).normalize();
+    const forwardSpeed = new THREE.Vector3(velocity.x, velocity.y, velocity.z).dot(this.forward);
     this.wheels.forEach((wheel, index) => {
-      const pivot = vehicle.children.find((child) => child === undefined);
-      void pivot;
-      if (wheelMeshes[index]) wheelMeshes[index].rotation.x += this.chassis.linvel().z * -delta / WHEEL_RADIUS;
+      if (wheelMeshes[index]) wheelMeshes[index].rotation.x -= forwardSpeed * delta / WHEEL_RADIUS;
     });
-    // The wheel pivots are exposed in vehicle order: left-front, left-rear, right-front, right-rear.
-    const pivots = vehicle.userData.wheelPivots as THREE.Group[] | undefined;
-    pivots?.forEach((pivot, index) => {
+    // Wheel order: left-front, left-rear, right-front, right-rear.
+    wheelPivots.forEach((pivot, index) => {
       pivot.position.y = CHASSIS_CENTER_HEIGHT - this.wheels[index].suspensionLength;
-      if (index === 0 || index === 2) pivot.rotation.y = steering * 0.42;
     });
+    frontWheelPivots.forEach((pivot) => { pivot.rotation.y = steering * 0.42; });
   }
 
   reset(start: THREE.Vector3): void {

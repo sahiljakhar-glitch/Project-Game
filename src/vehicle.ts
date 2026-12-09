@@ -2,7 +2,8 @@ import * as THREE from "three";
 
 export interface OffroadVehicle {
   group: THREE.Group;
-  wheels: THREE.Mesh[];
+  wheels: THREE.Group[];
+  wheelPivots: THREE.Group[];
   frontWheelPivots: THREE.Group[];
 }
 
@@ -88,7 +89,8 @@ export function createOffroadVehicle(): OffroadVehicle {
   spareHub.position.set(0, 1.22, 2.04);
   group.add(spareHub);
 
-  const wheels: THREE.Mesh[] = [];
+  const wheels: THREE.Group[] = [];
+  const wheelPivots: THREE.Group[] = [];
   const frontWheelPivots: THREE.Group[] = [];
   const wheelGeometry = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 20);
   const rimGeometry = new THREE.CylinderGeometry(0.245, 0.245, 0.355, 16);
@@ -98,24 +100,27 @@ export function createOffroadVehicle(): OffroadVehicle {
       const pivot = new THREE.Group();
       pivot.position.set(x, 0.56, z);
       group.add(pivot);
+      const wheelAssembly = new THREE.Group();
+      pivot.add(wheelAssembly);
       const tyre = new THREE.Mesh(wheelGeometry, rubber);
       tyre.rotation.z = Math.PI / 2;
       tyre.castShadow = true;
-      pivot.add(tyre);
+      wheelAssembly.add(tyre);
       const rim = new THREE.Mesh(rimGeometry, chrome);
       rim.rotation.z = Math.PI / 2;
-      pivot.add(rim);
+      wheelAssembly.add(rim);
       const hub = new THREE.Mesh(hubGeometry, trim);
       hub.rotation.z = Math.PI / 2;
-      pivot.add(hub);
+      wheelAssembly.add(hub);
       for (let spoke = 0; spoke < 6; spoke++) {
         const angle = spoke * Math.PI / 3;
         const spokeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.29, 0.045), darkPaint);
         spokeMesh.position.set(0, Math.sin(angle) * 0.13, Math.cos(angle) * 0.13);
         spokeMesh.rotation.x = angle;
-        pivot.add(spokeMesh);
+        wheelAssembly.add(spokeMesh);
       }
-      wheels.push(tyre);
+      wheels.push(wheelAssembly);
+      wheelPivots.push(pivot);
       if (z < 0) frontWheelPivots.push(pivot);
     }
   }
@@ -123,5 +128,5 @@ export function createOffroadVehicle(): OffroadVehicle {
   group.traverse((object) => {
     if (object instanceof THREE.Mesh) object.frustumCulled = true;
   });
-  return { group, wheels, frontWheelPivots };
+  return { group, wheels, wheelPivots, frontWheelPivots };
 }
