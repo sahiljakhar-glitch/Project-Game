@@ -3,6 +3,7 @@ import { createOffroadVehicle } from "./vehicle";
 import { OffroadPhysics } from "./physics";
 import { addMountainRidge, applyVisualUpgrade } from "./visuals";
 import { addEnvironmentAssets } from "./environment";
+import { addSkyDome } from "./atmosphere";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -21,8 +22,9 @@ if (!timerLabel || !progressLabel || !stateLabel || !resultPanel || !resultTitle
 }
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bb7c2);
-scene.fog = new THREE.Fog(0x9bb7c2, 45, 150);
+scene.background = new THREE.Color(0xa9c5d2);
+scene.fog = new THREE.FogExp2(0x9aaea9, 0.0048);
+addSkyDome(scene);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 250);
 camera.position.set(0, 5, 10);
@@ -34,15 +36,27 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.autoUpdate = true;
 app.prepend(renderer.domElement);
 
 // Lighting
-scene.add(new THREE.HemisphereLight(0xe2f2ff, 0x536044, 2.0));
-const sunlight = new THREE.DirectionalLight(0xffedcf, 3.0);
-sunlight.position.set(-25, 40, 20);
+scene.add(new THREE.HemisphereLight(0xdcecff, 0x4d5540, 1.45));
+const ambientFill = new THREE.AmbientLight(0xc2d5dc, 0.28);
+scene.add(ambientFill);
+const sunlight = new THREE.DirectionalLight(0xffe4bf, 3.2);
+sunlight.position.set(-38, 52, 26);
 sunlight.castShadow = true;
-sunlight.shadow.mapSize.set(window.innerWidth < 700 ? 768 : 1536, window.innerWidth < 700 ? 768 : 1536);
+sunlight.shadow.mapSize.set(window.innerWidth < 700 ? 1024 : 2048, window.innerWidth < 700 ? 1024 : 2048);
+sunlight.shadow.camera.left = -48;
+sunlight.shadow.camera.right = 48;
+sunlight.shadow.camera.top = 48;
+sunlight.shadow.camera.bottom = -48;
+sunlight.shadow.camera.near = 1;
+sunlight.shadow.camera.far = 150;
+sunlight.shadow.bias = -0.00018;
+sunlight.shadow.normalBias = 0.035;
+sunlight.shadow.radius = window.innerWidth < 700 ? 3 : 4;
 scene.add(sunlight);
 
 // Mountain-valley environment: layered terrain, road shoulders, cliffs and vegetation.
