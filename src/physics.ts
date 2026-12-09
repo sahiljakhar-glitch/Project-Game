@@ -160,6 +160,8 @@ export class OffroadPhysics {
   step(delta: number, throttle: number, steering: number): void {
     this.accumulator = Math.min(this.accumulator + Math.min(delta, 0.05), FIXED_STEP * 4);
     while (this.accumulator >= FIXED_STEP) {
+      this.chassis.resetForces(true);
+      this.chassis.resetTorques(true);
       this.applyWheelForces(throttle, steering);
       this.world.step();
       this.accumulator -= FIXED_STEP;
@@ -168,7 +170,7 @@ export class OffroadPhysics {
 
   syncVisual(
     vehicle: THREE.Group,
-    wheelMeshes: THREE.Mesh[],
+    wheelMeshes: THREE.Group[],
     wheelPivots: THREE.Group[],
     frontWheelPivots: THREE.Group[],
     steering: number,
