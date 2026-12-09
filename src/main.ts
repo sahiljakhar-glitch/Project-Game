@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createOffroadVehicle } from "./vehicle";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -175,36 +176,11 @@ for (let i = 0; i < 9; i++) {
   scene.add(ridge);
 }
 
-// Temporary 4x4 vehicle blockout
-const vehicle = new THREE.Group();
-const body = new THREE.Mesh(
-  new THREE.BoxGeometry(2.2, 0.8, 3.8),
-  new THREE.MeshStandardMaterial({ color: 0x263f43, metalness: 0.25, roughness: 0.55 }),
-);
-body.position.y = 1.05;
-body.castShadow = true;
-vehicle.add(body);
-
-const cabin = new THREE.Mesh(
-  new THREE.BoxGeometry(1.75, 0.85, 1.8),
-  new THREE.MeshStandardMaterial({ color: 0x9bb6b8, metalness: 0.15, roughness: 0.3 }),
-);
-cabin.position.set(0, 1.82, -0.25);
-cabin.castShadow = true;
-vehicle.add(cabin);
-
-const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x171a1b, roughness: 0.95 });
-const wheels: THREE.Mesh[] = [];
-for (const x of [-1.12, 1.12]) {
-  for (const z of [-1.25, 1.25]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.32, 16), wheelMaterial);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(x, 0.55, z);
-    wheel.castShadow = true;
-    vehicle.add(wheel);
-    wheels.push(wheel);
-  }
-}
+// Detailed procedural 4x4 SUV with separate steering pivots and rotating wheels.
+const vehicleModel = createOffroadVehicle();
+const vehicle = vehicleModel.group;
+const wheels = vehicleModel.wheels;
+const frontWheelPivots = vehicleModel.frontWheelPivots;
 const startPosition = new THREE.Vector3(0, 0, 12);
 vehicle.position.copy(startPosition);
 scene.add(vehicle);
@@ -374,6 +350,7 @@ function animate(): void {
     vehicle.position.z -= Math.cos(vehicle.rotation.y) * speed * delta;
 
     for (const wheel of wheels) wheel.rotation.x += speed * delta * 0.8;
+    frontWheelPivots.forEach((pivot) => { pivot.rotation.y = steering * 0.42; });
 
     if (missionState === "running" && vehicle.position.z < previousZ) {
       if (nextCheckpoint < checkpointZ.length && previousZ > checkpointZ[nextCheckpoint] && vehicle.position.z <= checkpointZ[nextCheckpoint]) {
