@@ -6,10 +6,31 @@ canvas { position: absolute; inset: 0; display: block; }
 .brand { font-size: 17px; font-weight: 900; letter-spacing: .14em; }
 .brand span { color: #d8a85d; }
 .hint { font-size: 10px; letter-spacing: .16em; opacity: .8; }
-.loading { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; color: white; background: #101b20; }
+.mission-panel { position: absolute; z-index: 2; top: 62px; right: 24px; min-width: 210px; padding: 13px 16px; border: 1px solid #ffffff35; border-radius: 14px; color: #fff; background: #102027c9; box-shadow: 0 8px 28px #101b2033; backdrop-filter: blur(10px); }
+.mission-state { margin-bottom: 10px; color: #75ead9; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.mission-stats { display: flex; gap: 26px; }
+.mission-stats > div { display: grid; gap: 3px; }
+.stat-label { color: #c4d2d1; font-size: 9px; letter-spacing: .13em; }
+.mission-stats strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.mission-result { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; padding: 20px; background: #081216a8; backdrop-filter: blur(5px); }
+.mission-result[hidden] { display: none; }
+.result-card { width: min(100%, 390px); padding: 28px; border: 1px solid #ffffff35; border-radius: 20px; color: #fff; text-align: center; background: #14252b; box-shadow: 0 20px 60px #0008; }
+.result-kicker { color: #d8a85d; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
+.result-card h1 { margin: 14px 0 8px; font-size: clamp(24px, 6vw, 34px); }
+.result-card p:not(.result-kicker) { color: #c4d2d1; line-height: 1.5; }
+.result-card button { margin-top: 12px; padding: 13px 20px; border: 0; border-radius: 10px; color: #172126; background: #d8a85d; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
+.loading { position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; color: white; background: #101b20; }
 #touch-controls { position: absolute; z-index: 3; inset: auto 22px 22px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
 #touch-controls button { width: 58px; height: 58px; border: 1px solid #ffffff55; border-radius: 16px; background: #102027aa; color: white; font-size: 22px; touch-action: none; pointer-events: auto; backdrop-filter: blur(8px); }
 #touch-controls button:active { background: #c38d45dd; }
 .pedals { display: flex; gap: 10px; }
-@media (min-width: 900px) { #touch-controls { opacity: .45; } }
-@media (max-width: 600px) { .hud { top: 16px; left: 16px; right: 16px; } .hint { font-size: 8px; } #touch-controls button { width: 54px; height: 54px; } }
+@media (min-width: 900px) { #touch-controls { opacity: .65; } }
+@media (max-width: 600px) {
+  .hud { top: 14px; left: 16px; right: 16px; }
+  .brand { font-size: 14px; }
+  .hint { max-width: 112px; font-size: 8px; text-align: right; }
+  .mission-panel { top: 52px; right: 16px; min-width: 185px; padding: 10px 12px; }
+  .mission-stats { gap: 20px; }
+  #touch-controls { inset-inline: 16px; bottom: 18px; }
+  #touch-controls button { width: 54px; height: 54px; }
+}

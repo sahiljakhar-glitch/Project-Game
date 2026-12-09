@@ -1,15 +1,25 @@
 # OFFROAD LEGENDS
 
-A realistic 3D off-road driving game prototype for Android browsers and desktop web.
+A 3D off-road driving game prototype for Android browsers and desktop web.
 
-## Current milestone: playable scene blockout
+## Current milestone: first checkpoint mission
 
 - Three.js + TypeScript + Vite
-- Rapier dependency reserved for the next physics milestone
 - Mountain-valley environment blockout
-- Temporary 4x4 vehicle built from primitive meshes
-- Keyboard and touch driving controls
+- Temporary 4x4 vehicle with keyboard and touch controls
 - Third-person follow camera
+- First timed trail mission with three checkpoint gates and a finish gate
+- Mission HUD, completion/failure feedback, and restart
+
+## Mission controls
+
+- W / Arrow Up: accelerate
+- S / Arrow Down: reverse
+- A / Arrow Left: steer left
+- D / Arrow Right: steer right
+- Touch controls are available on mobile screens.
+- The 90-second timer starts when acceleration or reverse is first pressed.
+- Drive through all three checkpoint gates, then cross the finish gate.
 
 ## Requirements
 
@@ -30,20 +40,17 @@ npm run build
 npm run preview
 ```
 
-## Controls
+## Known prototype limitations
 
-- W / Arrow Up: accelerate
-- S / Arrow Down: reverse
-- A / Arrow Left: steer left
-- D / Arrow Right: steer right
-- Touch controls are available on mobile screens.
+- Vehicle movement is still lightweight arcade-style movement, not Rapier suspension or tire physics.
+- Vehicle, terrain, and scenery are temporary blockout geometry.
+- Checkpoint validation uses the vehicle's position at the gate plane; it is not a full race-track collision system.
+- Mobile performance and gameplay still need hands-on testing on target devices.
 
-## Planned next milestones
+## Next milestones
 
 1. Replace prototype movement with Rapier-based vehicle physics.
 2. Improve terrain geometry, suspension feel, and camera behaviour.
-3. Import an optimized 4x4 GLB model and environment assets.
-4. Add the first short driving mission and progression loop.
+3. Import optimized 4x4 and environment assets.
+4. Expand mission variety and progression.
 5. Profile and optimize for Android devices.
-
-The current vehicle and landscape are placeholders, not final production assets.
