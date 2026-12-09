@@ -134,6 +134,9 @@ export function createOffroadVehicle(): OffroadVehicle {
   const wheelGeometry = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 20);
   const rimGeometry = new THREE.CylinderGeometry(0.245, 0.245, 0.355, 16);
   const hubGeometry = new THREE.CylinderGeometry(0.09, 0.09, 0.37, 12);
+  const treadGeometry = new THREE.BoxGeometry(0.30, 0.075, 0.105);
+  const treadMaterial = new THREE.MeshStandardMaterial({ color: 0x202525, roughness: 1 });
+  const treadDummy = new THREE.Object3D();
   for (const x of [-1.13, 1.13]) {
     for (const z of [-1.25, 1.25]) {
       const pivot = new THREE.Group();
@@ -145,17 +148,19 @@ export function createOffroadVehicle(): OffroadVehicle {
       tyre.rotation.z = Math.PI / 2;
       tyre.castShadow = true;
       wheelAssembly.add(tyre);
-      // Chunky all-terrain tread blocks around the full tyre circumference.
-      const treadGeometry = new THREE.BoxGeometry(0.30, 0.075, 0.105);
-      const treadMaterial = new THREE.MeshStandardMaterial({ color: 0x202525, roughness: 1 });
+      // Chunky all-terrain tread blocks batched into one draw call per tyre.
+      const treadMesh = new THREE.InstancedMesh(treadGeometry, treadMaterial, 24);
       for (let tread = 0; tread < 24; tread++) {
         const angle = (tread / 24) * Math.PI * 2;
-        const block = new THREE.Mesh(treadGeometry, treadMaterial);
-        block.position.set(0, Math.sin(angle) * 0.475, Math.cos(angle) * 0.475);
-        block.rotation.x = angle;
-        block.castShadow = true;
-        wheelAssembly.add(block);
+        treadDummy.position.set(0, Math.sin(angle) * 0.475, Math.cos(angle) * 0.475);
+        treadDummy.rotation.set(angle, 0, 0);
+        treadDummy.scale.set(1, 1, 1);
+        treadDummy.updateMatrix();
+        treadMesh.setMatrixAt(tread, treadDummy.matrix);
       }
+      treadMesh.instanceMatrix.needsUpdate = true;
+      treadMesh.castShadow = true;
+      wheelAssembly.add(treadMesh);
       const rim = new THREE.Mesh(rimGeometry, chrome);
       rim.rotation.z = Math.PI / 2;
       wheelAssembly.add(rim);
