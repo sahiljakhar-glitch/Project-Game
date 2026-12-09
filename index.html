@@ -13,6 +13,21 @@
         <div class="brand">OFFROAD <span>LEGENDS</span></div>
         <div class="hint">WASD / ARROW KEYS TO DRIVE</div>
       </div>
+      <section class="mission-panel" aria-label="Mission status">
+        <div id="mission-state" class="mission-state">READY — PRESS ACCELERATE</div>
+        <div class="mission-stats">
+          <div><span class="stat-label">TIME</span><strong id="mission-timer">90.0</strong></div>
+          <div><span class="stat-label">CHECKPOINT</span><strong id="mission-progress">0/3</strong></div>
+        </div>
+      </section>
+      <div id="mission-result" class="mission-result" role="dialog" aria-live="polite" hidden>
+        <div class="result-card">
+          <p class="result-kicker">OFFROAD LEGENDS · TRAIL RUN</p>
+          <h1 id="mission-result-title">MISSION COMPLETE</h1>
+          <p id="mission-result-message"></p>
+          <button id="restart-mission" type="button">RESTART MISSION</button>
+        </div>
+      </div>
       <div id="touch-controls" aria-label="Touch driving controls">
         <button data-control="left" aria-label="Steer left">◀</button>
         <div class="pedals">
