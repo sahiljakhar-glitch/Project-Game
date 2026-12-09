@@ -24,7 +24,7 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 camera.position.set(0, 5, 10);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 700 ? 1.35 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -38,37 +38,142 @@ scene.add(new THREE.HemisphereLight(0xe2f2ff, 0x536044, 2.0));
 const sunlight = new THREE.DirectionalLight(0xffedcf, 3.0);
 sunlight.position.set(-25, 40, 20);
 sunlight.castShadow = true;
-sunlight.shadow.mapSize.set(1024, 1024);
+sunlight.shadow.mapSize.set(window.innerWidth < 700 ? 768 : 1536, window.innerWidth < 700 ? 768 : 1536);
 scene.add(sunlight);
 
-// Ground and mountain-valley blockout
+// Mountain-valley environment: layered terrain, road shoulders, cliffs and vegetation.
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(220, 220),
-  new THREE.MeshStandardMaterial({ color: 0x657451, roughness: 1 }),
+  new THREE.PlaneGeometry(240, 240),
+  new THREE.MeshStandardMaterial({ color: 0x526746, roughness: 1 }),
 );
 ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.16;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const hillMaterial = new THREE.MeshStandardMaterial({ color: 0x687b70, roughness: 1 });
-for (let i = 0; i < 18; i++) {
-  const height = 10 + Math.random() * 19;
-  const hill = new THREE.Mesh(new THREE.ConeGeometry(9 + Math.random() * 10, height, 5), hillMaterial);
-  hill.position.set((Math.random() - 0.5) * 150, height / 2 - 1, -35 - Math.random() * 95);
-  hill.rotation.y = Math.random() * Math.PI;
-  hill.castShadow = true;
-  hill.receiveShadow = true;
-  scene.add(hill);
+// Rolling terrain banks. The playable trail stays level for this prototype.
+const terrainMaterial = new THREE.MeshStandardMaterial({ color: 0x71805c, roughness: 1 });
+const terrainDarkMaterial = new THREE.MeshStandardMaterial({ color: 0x536452, roughness: 1 });
+function addRidge(x: number, z: number, width: number, height: number, depth: number, material: THREE.Material): void {
+  const ridge = new THREE.Mesh(new THREE.ConeGeometry(width, height, 7, 3), material);
+  ridge.position.set(x, height * 0.43 - 0.1, z);
+  ridge.scale.z = depth / width;
+  ridge.rotation.y = (x * 0.07 + z * 0.013) % Math.PI;
+  ridge.castShadow = true;
+  ridge.receiveShadow = true;
+  scene.add(ridge);
+}
+for (let i = 0; i < 24; i++) {
+  const side = i % 2 === 0 ? -1 : 1;
+  const z = -10 - Math.floor(i / 2) * 9.5;
+  const x = side * (17 + (i % 3) * 5);
+  addRidge(x, z, 11 + (i % 4) * 2.5, 15 + (i % 5) * 3.5, 19 + (i % 3) * 4, i % 3 === 0 ? terrainDarkMaterial : terrainMaterial);
 }
 
-// Trail
-const trail = new THREE.Mesh(
-  new THREE.PlaneGeometry(12, 130),
-  new THREE.MeshStandardMaterial({ color: 0x82765d, roughness: 1 }),
-);
+// Road shoulders and layered compacted dirt track.
+const shoulderMaterial = new THREE.MeshStandardMaterial({ color: 0x8a8066, roughness: 1 });
+const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x665743, roughness: 1 });
+const roadBase = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 138), shoulderMaterial);
+roadBase.rotation.x = -Math.PI / 2;
+roadBase.position.set(0, 0.012, -35);
+roadBase.receiveShadow = true;
+scene.add(roadBase);
+const trail = new THREE.Mesh(new THREE.PlaneGeometry(11.8, 138), roadMaterial);
 trail.rotation.x = -Math.PI / 2;
-trail.position.set(0, 0.025, -35);
+trail.position.set(0, 0.027, -35);
+trail.receiveShadow = true;
 scene.add(trail);
+
+// Subtle wheel-worn strips add material variation without expensive textures.
+const rutMaterial = new THREE.MeshStandardMaterial({ color: 0x514632, roughness: 1 });
+for (const x of [-0.72, 0.72]) {
+  const rut = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 136), rutMaterial);
+  rut.rotation.x = -Math.PI / 2;
+  rut.position.set(x, 0.034, -35);
+  scene.add(rut);
+}
+
+// Reproducible lightweight environment props. Instancing keeps draw calls low on mobile.
+let seed = 82471;
+const random = () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
+const rockMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0x77776c, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x5e665e, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x93866f, roughness: 1 }),
+];
+const rockCount = 72;
+const rocks = rockMaterials.map((material) => {
+  const mesh = new THREE.InstancedMesh(rockGeometry, material, rockCount);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+});
+const dummy = new THREE.Object3D();
+const rockCounters = [0, 0, 0];
+for (let i = 0; i < rockCount; i++) {
+  const side = random() < 0.5 ? -1 : 1;
+  const x = side * (7.8 + random() * 13);
+  const z = 18 - random() * 122;
+  const scale = 0.25 + random() * 1.15;
+  const materialIndex = i % rockMaterials.length;
+  dummy.position.set(x, scale * 0.42, z);
+  dummy.rotation.set(random() * 0.5, random() * Math.PI, random() * 0.35);
+  dummy.scale.set(scale * (0.8 + random() * 0.5), scale * 0.65, scale);
+  dummy.updateMatrix();
+  rocks[materialIndex].setMatrixAt(rockCounters[materialIndex]++, dummy.matrix);
+}
+rocks.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+
+// Stylised mountain pines using instanced trunks and layered foliage.
+const treeCount = 54;
+const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.2, 1.5, 5);
+const foliageGeometry = new THREE.ConeGeometry(1, 2.6, 6);
+const trunkMesh = new THREE.InstancedMesh(
+  trunkGeometry,
+  new THREE.MeshStandardMaterial({ color: 0x574633, roughness: 1 }),
+  treeCount,
+);
+const foliageMesh = new THREE.InstancedMesh(
+  foliageGeometry,
+  new THREE.MeshStandardMaterial({ color: 0x294d39, roughness: 1 }),
+  treeCount,
+);
+trunkMesh.castShadow = true;
+foliageMesh.castShadow = true;
+for (let i = 0; i < treeCount; i++) {
+  const side = random() < 0.5 ? -1 : 1;
+  const x = side * (9 + random() * 22);
+  const z = 16 - random() * 120;
+  const height = 2.2 + random() * 2.4;
+  const scale = 0.75 + random() * 0.75;
+  dummy.position.set(x, height * 0.5, z);
+  dummy.rotation.set(0, random() * Math.PI, 0);
+  dummy.scale.set(scale, height / 1.5, scale);
+  dummy.updateMatrix();
+  trunkMesh.setMatrixAt(i, dummy.matrix);
+  dummy.position.set(x, height + 0.8, z);
+  dummy.scale.set(scale * 1.65, height / 2.6, scale * 1.65);
+  dummy.updateMatrix();
+  foliageMesh.setMatrixAt(i, dummy.matrix);
+}
+trunkMesh.instanceMatrix.needsUpdate = true;
+foliageMesh.instanceMatrix.needsUpdate = true;
+scene.add(trunkMesh, foliageMesh);
+
+// Distant layered ridgelines create depth through the valley.
+const farRidgeMaterial = new THREE.MeshStandardMaterial({ color: 0x87958a, roughness: 1 });
+for (let i = 0; i < 9; i++) {
+  const ridge = new THREE.Mesh(new THREE.ConeGeometry(23 + i * 1.4, 30 + (i % 3) * 8, 6), farRidgeMaterial);
+  ridge.position.set((i - 4) * 28, 11, -112 - (i % 2) * 12);
+  ridge.scale.z = 1.35;
+  ridge.castShadow = false;
+  scene.add(ridge);
+}
 
 // Temporary 4x4 vehicle blockout
 const vehicle = new THREE.Group();
@@ -306,7 +411,7 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 700 ? 1.35 : 1.75));
 });
 
 updateHud();
