@@ -141,3 +141,74 @@ export function applyVisualUpgrade(scene: THREE.Scene, mobile: boolean): void {
   }
   shrubs.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
 }
+
+
+/** Builds an irregular, vertex-coloured mountain mass instead of a primitive cone. */
+export function addMountainRidge(
+  scene: THREE.Scene,
+  x: number,
+  z: number,
+  width: number,
+  height: number,
+  depth: number,
+  baseColor: number,
+  seedOffset = 0,
+): void {
+  const columns = 30;
+  const rows = 22;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const base = new THREE.Color(baseColor);
+  let seed = 1831 + Math.floor(Math.abs(x * 17 + z * 7 + seedOffset));
+  const noise = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const ridgePeaks = Array.from({ length: 6 }, () => 0.72 + noise() * 0.5);
+
+  for (let row = 0; row <= rows; row++) {
+    const v = row / rows;
+    const localZ = (v - 0.5) * depth;
+    const endFade = Math.pow(Math.max(0, Math.sin(Math.PI * v)), 0.48);
+    for (let col = 0; col <= columns; col++) {
+      const u = col / columns;
+      const localX = (u - 0.5) * width * 2;
+      const sideFade = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u * 2 - 1), 1.55)), 0.72);
+      const peakIndex = Math.min(5, Math.floor(u * 6));
+      const peak = ridgePeaks[peakIndex];
+      const undulation = 0.78
+        + 0.12 * Math.sin(u * 24 + seedOffset) 
+        + 0.08 * Math.cos(v * 17 + u * 11)
+        + 0.045 * Math.sin(u * 49 + v * 31);
+      const elevation = height * sideFade * endFade * peak * Math.max(0.42, undulation);
+      positions.push(localX, elevation, localZ);
+
+      const altitude = THREE.MathUtils.clamp(elevation / height, 0, 1);
+      const tint = altitude > 0.72 ? 0.76 + altitude * 0.2 : 0.82 + altitude * 0.2;
+      const vertexColor = base.clone().multiplyScalar(tint);
+      if (altitude > 0.78) vertexColor.lerp(new THREE.Color(0xaaa99a), (altitude - 0.78) * 0.65);
+      colors.push(vertexColor.r, vertexColor.g, vertexColor.b);
+    }
+  }
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < columns; col++) {
+      const a = row * (columns + 1) + col;
+      const b = a + columns + 1;
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 1,
+    flatShading: true,
+    side: THREE.DoubleSide,
+  });
+  const mountain = new THREE.Mesh(geometry, material);
+  mountain.position.set(x, -0.18, z);
+  mountain.castShadow = true;
+  mountain.receiveShadow = true;
+  scene.add(mountain);
+}
