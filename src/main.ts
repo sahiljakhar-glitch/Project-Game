@@ -3,12 +3,12 @@ import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 const loading = document.querySelector<HTMLDivElement>("#loading");
-const timerLabel = document.querySelector<HTMLSpanElement>("#mission-timer");
-const progressLabel = document.querySelector<HTMLSpanElement>("#mission-progress");
-const stateLabel = document.querySelector<HTMLDivElement>("#mission-state");
-const resultPanel = document.querySelector<HTMLDivElement>("#mission-result");
-const resultTitle = document.querySelector<HTMLHeadingElement>("#mission-result-title");
-const resultMessage = document.querySelector<HTMLParagraphElement>("#mission-result-message");
+const timerLabel = document.querySelector<HTMLSpanElement>("#mission-timer")!;
+const progressLabel = document.querySelector<HTMLSpanElement>("#mission-progress")!;
+const stateLabel = document.querySelector<HTMLDivElement>("#mission-state")!;
+const resultPanel = document.querySelector<HTMLDivElement>("#mission-result")!;
+const resultTitle = document.querySelector<HTMLHeadingElement>("#mission-result-title")!;
+const resultMessage = document.querySelector<HTMLParagraphElement>("#mission-result-message")!;
 const restartButton = document.querySelector<HTMLButtonElement>("#restart-mission");
 
 if (!app) throw new Error("App root was not found.");
