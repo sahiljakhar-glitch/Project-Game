@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createOffroadVehicle } from "./vehicle";
 import { OffroadPhysics } from "./physics";
 import { addMountainRidge, applyVisualUpgrade } from "./visuals";
+import { addEnvironmentAssets } from "./environment";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -91,77 +92,8 @@ for (const x of [-0.72, 0.72]) {
   scene.add(rut);
 }
 
-// Reproducible lightweight environment props. Instancing keeps draw calls low on mobile.
-let seed = 82471;
-const random = () => {
-  seed = (seed * 16807) % 2147483647;
-  return (seed - 1) / 2147483646;
-};
-const rockGeometry = new THREE.DodecahedronGeometry(1, 0);
-const rockMaterials = [
-  new THREE.MeshStandardMaterial({ color: 0x77776c, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0x5e665e, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0x93866f, roughness: 1 }),
-];
-const rockCount = 72;
-const rocks = rockMaterials.map((material) => {
-  const mesh = new THREE.InstancedMesh(rockGeometry, material, Math.ceil(rockCount / rockMaterials.length));
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  return mesh;
-});
-const dummy = new THREE.Object3D();
-const rockCounters = [0, 0, 0];
-for (let i = 0; i < rockCount; i++) {
-  const side = random() < 0.5 ? -1 : 1;
-  const x = side * (7.8 + random() * 13);
-  const z = 18 - random() * 122;
-  const scale = 0.25 + random() * 1.15;
-  const materialIndex = i % rockMaterials.length;
-  dummy.position.set(x, scale * 0.42, z);
-  dummy.rotation.set(random() * 0.5, random() * Math.PI, random() * 0.35);
-  dummy.scale.set(scale * (0.8 + random() * 0.5), scale * 0.65, scale);
-  dummy.updateMatrix();
-  rocks[materialIndex].setMatrixAt(rockCounters[materialIndex]++, dummy.matrix);
-}
-rocks.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
-
-// Stylised mountain pines using instanced trunks and layered foliage.
-const treeCount = 54;
-const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.2, 1.5, 5);
-const foliageGeometry = new THREE.ConeGeometry(1, 2.6, 6);
-const trunkMesh = new THREE.InstancedMesh(
-  trunkGeometry,
-  new THREE.MeshStandardMaterial({ color: 0x574633, roughness: 1 }),
-  treeCount,
-);
-const foliageMesh = new THREE.InstancedMesh(
-  foliageGeometry,
-  new THREE.MeshStandardMaterial({ color: 0x294d39, roughness: 1 }),
-  treeCount,
-);
-trunkMesh.castShadow = true;
-foliageMesh.castShadow = true;
-for (let i = 0; i < treeCount; i++) {
-  const side = random() < 0.5 ? -1 : 1;
-  const x = side * (9 + random() * 22);
-  const z = 16 - random() * 120;
-  const height = 2.2 + random() * 2.4;
-  const scale = 0.75 + random() * 0.75;
-  dummy.position.set(x, height * 0.5, z);
-  dummy.rotation.set(0, random() * Math.PI, 0);
-  dummy.scale.set(scale, height / 1.5, scale);
-  dummy.updateMatrix();
-  trunkMesh.setMatrixAt(i, dummy.matrix);
-  dummy.position.set(x, height + 0.8, z);
-  dummy.scale.set(scale * 1.65, height / 2.6, scale * 1.65);
-  dummy.updateMatrix();
-  foliageMesh.setMatrixAt(i, dummy.matrix);
-}
-trunkMesh.instanceMatrix.needsUpdate = true;
-foliageMesh.instanceMatrix.needsUpdate = true;
-scene.add(trunkMesh, foliageMesh);
+// Detailed, mobile-aware environment props: varied trees, rock clusters and ground dressing.
+addEnvironmentAssets(scene, window.innerWidth < 700);
 
 // Distant irregular mountain silhouettes build a deeper valley skyline.
 for (let i = 0; i < 9; i++) {
