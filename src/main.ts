@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createOffroadVehicle } from "./vehicle";
 import { OffroadPhysics } from "./physics";
-import { applyVisualUpgrade } from "./visuals";
+import { addMountainRidge, applyVisualUpgrade } from "./visuals";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -58,13 +58,8 @@ scene.add(ground);
 const terrainMaterial = new THREE.MeshStandardMaterial({ color: 0x71805c, roughness: 1 });
 const terrainDarkMaterial = new THREE.MeshStandardMaterial({ color: 0x536452, roughness: 1 });
 function addRidge(x: number, z: number, width: number, height: number, depth: number, material: THREE.Material): void {
-  const ridge = new THREE.Mesh(new THREE.ConeGeometry(width, height, 7, 3), material);
-  ridge.position.set(x, height * 0.43 - 0.1, z);
-  ridge.scale.z = depth / width;
-  ridge.rotation.y = (x * 0.07 + z * 0.013) % Math.PI;
-  ridge.castShadow = true;
-  ridge.receiveShadow = true;
-  scene.add(ridge);
+  const color = material instanceof THREE.MeshStandardMaterial ? material.color.getHex() : 0x71805c;
+  addMountainRidge(scene, x, z, width, height, depth, color);
 }
 for (let i = 0; i < 24; i++) {
   const side = i % 2 === 0 ? -1 : 1;
@@ -168,14 +163,18 @@ trunkMesh.instanceMatrix.needsUpdate = true;
 foliageMesh.instanceMatrix.needsUpdate = true;
 scene.add(trunkMesh, foliageMesh);
 
-// Distant layered ridgelines create depth through the valley.
-const farRidgeMaterial = new THREE.MeshStandardMaterial({ color: 0x87958a, roughness: 1 });
+// Distant irregular mountain silhouettes build a deeper valley skyline.
 for (let i = 0; i < 9; i++) {
-  const ridge = new THREE.Mesh(new THREE.ConeGeometry(23 + i * 1.4, 30 + (i % 3) * 8, 6), farRidgeMaterial);
-  ridge.position.set((i - 4) * 28, 11, -112 - (i % 2) * 12);
-  ridge.scale.z = 1.35;
-  ridge.castShadow = false;
-  scene.add(ridge);
+  addMountainRidge(
+    scene,
+    (i - 4) * 28,
+    -112 - (i % 2) * 12,
+    23 + i * 1.4,
+    30 + (i % 3) * 8,
+    62,
+    0x87958a,
+    i + 20,
+  );
 }
 
 // Apply procedural surface textures and dense, instanced ground cover.
