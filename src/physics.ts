@@ -133,7 +133,7 @@ export class OffroadPhysics {
       }
 
       // Front axle steering rotates the tyre force direction with the steering input.
-      const steerAngle = i >= 2 ? steering * 0.42 : 0;
+      const steerAngle = i % 2 === 0 ? steering * 0.42 : 0;
       const wheelForward = this.forward.clone().applyAxisAngle(this.up, steerAngle).normalize();
       const wheelRight = this.right.clone().applyAxisAngle(this.up, steerAngle).normalize();
       const longitudinalSpeed = this.pointVelocity.dot(wheelForward);
@@ -178,16 +178,16 @@ export class OffroadPhysics {
     vehicle.position.set(position.x, position.y - CHASSIS_CENTER_HEIGHT, position.z);
     vehicle.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
 
+    const velocity = this.chassis.linvel();
+    this.forward.set(0, 0, -1).applyQuaternion(vehicle.quaternion).normalize();
+    const forwardSpeed = new THREE.Vector3(velocity.x, velocity.y, velocity.z).dot(this.forward);
     this.wheels.forEach((wheel, index) => {
-      const pivot = vehicle.children.find((child) => child === undefined);
-      void pivot;
-      if (wheelMeshes[index]) wheelMeshes[index].rotation.x += this.chassis.linvel().z * -delta / WHEEL_RADIUS;
+      if (wheelMeshes[index]) wheelMeshes[index].rotation.x -= forwardSpeed * delta / WHEEL_RADIUS;
     });
-    // The wheel pivots are exposed in vehicle order: left-front, left-rear, right-front, right-rear.
-    const pivots = vehicle.userData.wheelPivots as THREE.Group[] | undefined;
-    pivots?.forEach((pivot, index) => {
+    // Wheel order: left-front, left-rear, right-front, right-rear.
+    frontWheelPivots.forEach((pivot, index) => {
       pivot.position.y = CHASSIS_CENTER_HEIGHT - this.wheels[index].suspensionLength;
-      if (index === 0 || index === 2) pivot.rotation.y = steering * 0.42;
+      if (index === 0 || index === 1) pivot.rotation.y = steering * 0.42;
     });
   }
 
