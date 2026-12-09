@@ -3,6 +3,7 @@ import * as THREE from "three";
 export interface OffroadVehicle {
   group: THREE.Group;
   wheels: THREE.Mesh[];
+  wheelPivots: THREE.Group[];
   frontWheelPivots: THREE.Group[];
 }
 
@@ -89,6 +90,7 @@ export function createOffroadVehicle(): OffroadVehicle {
   group.add(spareHub);
 
   const wheels: THREE.Mesh[] = [];
+  const wheelPivots: THREE.Group[] = [];
   const frontWheelPivots: THREE.Group[] = [];
   const wheelGeometry = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 20);
   const rimGeometry = new THREE.CylinderGeometry(0.245, 0.245, 0.355, 16);
@@ -116,6 +118,7 @@ export function createOffroadVehicle(): OffroadVehicle {
         pivot.add(spokeMesh);
       }
       wheels.push(tyre);
+      wheelPivots.push(pivot);
       if (z < 0) frontWheelPivots.push(pivot);
     }
   }
@@ -123,5 +126,5 @@ export function createOffroadVehicle(): OffroadVehicle {
   group.traverse((object) => {
     if (object instanceof THREE.Mesh) object.frustumCulled = true;
   });
-  return { group, wheels, frontWheelPivots };
+  return { group, wheels, wheelPivots, frontWheelPivots };
 }
