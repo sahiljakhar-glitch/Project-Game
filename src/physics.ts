@@ -140,7 +140,9 @@ export class OffroadPhysics {
       const lateralSpeed = this.pointVelocity.dot(wheelRight);
 
       let driveForce = throttle * ENGINE_FORCE_PER_WHEEL;
-      if (throttle < 0 && longitudinalSpeed > 0.5) {
+      if (Math.abs(throttle) < 0.01) {
+        driveForce = THREE.MathUtils.clamp(-longitudinalSpeed * 140, -900, 900);
+      } else if (throttle < 0 && longitudinalSpeed > 0.5) {
         driveForce = -Math.min(ENGINE_FORCE_PER_WHEEL * 1.8, longitudinalSpeed * 950);
       } else if (throttle > 0 && longitudinalSpeed < -0.5) {
         driveForce = Math.min(ENGINE_FORCE_PER_WHEEL * 1.8, -longitudinalSpeed * 950);
