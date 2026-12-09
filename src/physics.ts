@@ -169,6 +169,7 @@ export class OffroadPhysics {
   syncVisual(
     vehicle: THREE.Group,
     wheelMeshes: THREE.Mesh[],
+    wheelPivots: THREE.Group[],
     frontWheelPivots: THREE.Group[],
     steering: number,
     delta: number,
@@ -185,10 +186,10 @@ export class OffroadPhysics {
       if (wheelMeshes[index]) wheelMeshes[index].rotation.x -= forwardSpeed * delta / WHEEL_RADIUS;
     });
     // Wheel order: left-front, left-rear, right-front, right-rear.
-    frontWheelPivots.forEach((pivot, index) => {
+    wheelPivots.forEach((pivot, index) => {
       pivot.position.y = CHASSIS_CENTER_HEIGHT - this.wheels[index].suspensionLength;
-      if (index === 0 || index === 1) pivot.rotation.y = steering * 0.42;
     });
+    frontWheelPivots.forEach((pivot) => { pivot.rotation.y = steering * 0.42; });
   }
 
   reset(start: THREE.Vector3): void {
