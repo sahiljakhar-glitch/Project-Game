@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createOffroadVehicle } from "./vehicle";
 import { OffroadPhysics } from "./physics";
+import { applyVisualUpgrade } from "./visuals";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -176,6 +177,9 @@ for (let i = 0; i < 9; i++) {
   ridge.castShadow = false;
   scene.add(ridge);
 }
+
+// Apply procedural surface textures and dense, instanced ground cover.
+applyVisualUpgrade(scene, window.innerWidth < 700);
 
 // Detailed procedural 4x4 SUV with separate steering pivots and rotating wheels.
 const vehicleModel = createOffroadVehicle();
