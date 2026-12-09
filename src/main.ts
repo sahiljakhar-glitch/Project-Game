@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createOffroadVehicle } from "./vehicle";
+import { OffroadPhysics } from "./physics";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -180,6 +181,7 @@ for (let i = 0; i < 9; i++) {
 const vehicleModel = createOffroadVehicle();
 const vehicle = vehicleModel.group;
 const wheels = vehicleModel.wheels;
+const wheelPivots = vehicleModel.wheelPivots;
 const frontWheelPivots = vehicleModel.frontWheelPivots;
 const startPosition = new THREE.Vector3(0, 0, 12);
 vehicle.position.copy(startPosition);
@@ -234,8 +236,8 @@ const keyMap: Record<string, string> = {
   d: "right", ArrowRight: "right",
 };
 
-let speed = 0;
 let steering = 0;
+let vehiclePhysics: OffroadPhysics | null = null;
 let nextCheckpoint = 0;
 let remainingTime = 90;
 let missionState: "ready" | "running" | "complete" | "failed" = "ready";
@@ -254,7 +256,6 @@ function updateHud(): void {
 function finishMission(success: boolean, message: string): void {
   if (missionState === "complete" || missionState === "failed") return;
   missionState = success ? "complete" : "failed";
-  speed = 0;
   pressed.clear();
   touchPressed.clear();
   resultTitle.textContent = success ? "MISSION COMPLETE" : "MISSION FAILED";
@@ -264,9 +265,9 @@ function finishMission(success: boolean, message: string): void {
 }
 
 function resetMission(): void {
+  vehiclePhysics?.reset(startPosition);
   vehicle.position.copy(startPosition);
   vehicle.rotation.set(0, 0, 0);
-  speed = 0;
   steering = 0;
   nextCheckpoint = 0;
   remainingTime = 90;
@@ -336,41 +337,31 @@ function animate(): void {
     if (remainingTime <= 0) finishMission(false, "Time ran out. Restart and try the trail again.");
   }
 
-  if (missionState === "ready" || missionState === "running") {
-    if (active("forward")) speed = Math.min(speed + delta * 5, 12);
-    else if (active("back")) speed = Math.max(speed - delta * 7, -5);
-    else speed *= Math.pow(0.94, delta * 60);
+  const canDrive = missionState === "ready" || missionState === "running";
+  const steerTarget = canDrive ? (active("left") ? 1 : 0) - (active("right") ? 1 : 0) : 0;
+  steering = THREE.MathUtils.damp(steering, steerTarget, 7, delta);
+  const throttle = canDrive ? (active("forward") ? 1 : active("back") ? -1 : 0) : 0;
+  vehiclePhysics?.step(delta, throttle, canDrive ? steering : 0);
+  if (vehiclePhysics) vehiclePhysics.syncVisual(vehicle, wheels, wheelPivots, frontWheelPivots, steering, delta);
 
-    const steerTarget = (active("left") ? 1 : 0) - (active("right") ? 1 : 0);
-    steering = THREE.MathUtils.damp(steering, steerTarget, 7, delta);
-
-    // The vehicle's nose points along -Z, matching the trail and chase camera.
-    vehicle.rotation.y += steering * speed * delta * 0.035;
-    vehicle.position.x -= Math.sin(vehicle.rotation.y) * speed * delta;
-    vehicle.position.z -= Math.cos(vehicle.rotation.y) * speed * delta;
-
-    for (const wheel of wheels) wheel.rotation.x += speed * delta * 0.8;
-    frontWheelPivots.forEach((pivot) => { pivot.rotation.y = steering * 0.42; });
-
-    if (missionState === "running" && vehicle.position.z < previousZ) {
-      if (nextCheckpoint < checkpointZ.length && previousZ > checkpointZ[nextCheckpoint] && vehicle.position.z <= checkpointZ[nextCheckpoint]) {
-        if (Math.abs(vehicle.position.x) <= 5.0) {
-          nextCheckpoint += 1;
-          const activeGate = gateGroups[nextCheckpoint];
-          if (activeGate) {
-            const material = (activeGate.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
-            material.emissiveIntensity = 1.1;
-          }
-          updateHud();
-        } else {
-          finishMission(false, "You missed a checkpoint gate. Restart and stay on the trail.");
+  if (missionState === "running" && vehicle.position.z < previousZ) {
+    if (nextCheckpoint < checkpointZ.length && previousZ > checkpointZ[nextCheckpoint] && vehicle.position.z <= checkpointZ[nextCheckpoint]) {
+      if (Math.abs(vehicle.position.x) <= 5.0) {
+        nextCheckpoint += 1;
+        const activeGate = gateGroups[nextCheckpoint];
+        if (activeGate) {
+          const material = (activeGate.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          material.emissiveIntensity = 1.1;
         }
-      } else if (previousZ > finishZ && vehicle.position.z <= finishZ) {
-        if (nextCheckpoint === checkpointZ.length && Math.abs(vehicle.position.x) <= 5.0) {
-          finishMission(true, `Trail completed with ${remainingTime.toFixed(1)} seconds remaining.`);
-        } else {
-          finishMission(false, "Reach every checkpoint before crossing the finish line.");
-        }
+        updateHud();
+      } else {
+        finishMission(false, "You missed a checkpoint gate. Restart and stay on the trail.");
+      }
+    } else if (previousZ > finishZ && vehicle.position.z <= finishZ) {
+      if (nextCheckpoint === checkpointZ.length && Math.abs(vehicle.position.x) <= 5.0) {
+        finishMission(true, "Trail completed with " + remainingTime.toFixed(1) + " seconds remaining.");
+      } else {
+        finishMission(false, "Reach every checkpoint before crossing the finish line.");
       }
     }
   }
@@ -379,11 +370,9 @@ function animate(): void {
   const cameraTarget = vehicle.position.clone().add(cameraOffset);
   camera.position.lerp(cameraTarget, 1 - Math.exp(-4 * delta));
   camera.lookAt(vehicle.position.x, vehicle.position.y + 1, vehicle.position.z - 1);
-
   updateHud();
   renderer.render(scene, camera);
 }
-
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -392,5 +381,15 @@ window.addEventListener("resize", () => {
 });
 
 updateHud();
-if (loading) loading.remove();
-animate();
+async function boot(): Promise<void> {
+  try {
+    vehiclePhysics = await OffroadPhysics.create(startPosition);
+    vehiclePhysics.syncVisual(vehicle, wheels, wheelPivots, frontWheelPivots, 0, 0);
+    if (loading) loading.remove();
+    animate();
+  } catch (error) {
+    console.error("Vehicle physics initialization failed:", error);
+    if (loading) loading.textContent = "Physics could not start. Please refresh the game.";
+  }
+}
+void boot();
