@@ -107,7 +107,7 @@ const rockMaterials = [
 ];
 const rockCount = 72;
 const rocks = rockMaterials.map((material) => {
-  const mesh = new THREE.InstancedMesh(rockGeometry, material, rockCount);
+  const mesh = new THREE.InstancedMesh(rockGeometry, material, Math.ceil(rockCount / rockMaterials.length));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
