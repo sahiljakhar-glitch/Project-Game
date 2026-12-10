@@ -290,8 +290,10 @@ function animate(): void {
   const steerTarget = canDrive ? (active("left") ? 1 : 0) - (active("right") ? 1 : 0) : 0;
   steering = THREE.MathUtils.damp(steering, steerTarget, 7, delta);
   const throttle = canDrive ? (active("forward") ? 1 : active("back") ? -1 : 0) : 0;
-  vehiclePhysics?.step(delta, throttle, canDrive ? steering : 0);
+  const recovered = vehiclePhysics?.step(delta, throttle, canDrive ? steering : 0) ?? false;
   if (vehiclePhysics) vehiclePhysics.syncVisual(vehicle, wheels, wheelPivots, frontWheelPivots, steering, delta);
+  // A recovery is a reposition, not vehicle travel; do not count it as checkpoint progress.
+  if (recovered) previousZ = vehicle.position.z;
 
   if (missionState === "running" && vehicle.position.z < previousZ) {
     if (nextCheckpoint < checkpointZ.length && previousZ > checkpointZ[nextCheckpoint] && vehicle.position.z <= checkpointZ[nextCheckpoint]) {
