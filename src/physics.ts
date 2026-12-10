@@ -9,7 +9,8 @@ const SUSPENSION_MAX = 0.68;
 const SPRING_RATE = 36000;
 const DAMPING_RATE = 4600;
 const ENGINE_FORCE_PER_WHEEL = 1850;
-const LATERAL_GRIP = 1550;
+const LATERAL_GRIP = 1350;
+const ROLLOVER_RECOVERY_DELAY = 1.15;
 
 type WheelSetup = {
   anchor: THREE.Vector3;
@@ -21,6 +22,7 @@ export class OffroadPhysics {
   private readonly chassis: RAPIER.RigidBody;
   private readonly wheels: WheelSetup[];
   private accumulator = 0;
+  private rolloverTimer = 0;
   private readonly down = new THREE.Vector3(0, -1, 0);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly forward = new THREE.Vector3(0, 0, -1);
@@ -52,8 +54,8 @@ export class OffroadPhysics {
 
     const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(start.x, CHASSIS_CENTER_HEIGHT, start.z)
-      .setLinearDamping(0.035)
-      .setAngularDamping(1.45)
+      .setLinearDamping(0.12)
+      .setAngularDamping(3.2)
       .setCanSleep(false)
       .setCcdEnabled(true);
     const chassis = world.createRigidBody(bodyDesc);
@@ -112,14 +114,16 @@ export class OffroadPhysics {
       wheel.suspensionLength = suspensionLength;
       this.contactPoint.copy(this.origin).addScaledVector(this.down, hitDistance);
 
+      // Suspension velocity is measured at the chassis mount, not the tyre contact.
+      // Applying the spring at this mount avoids adding a large artificial roll/pitch moment.
       const velocity = this.chassis.velocityAtPoint({
-        x: this.contactPoint.x,
-        y: this.contactPoint.y,
-        z: this.contactPoint.z,
+        x: this.origin.x,
+        y: this.origin.y,
+        z: this.origin.z,
       });
       this.pointVelocity.set(velocity.x, velocity.y, velocity.z);
 
-      // Spring-damper force is applied at each wheel contact, allowing body pitch and roll.
+      // Spring-damper force is applied at the chassis-side suspension mount.
       const velocityAlongDown = this.pointVelocity.dot(this.down);
       const compression = Math.max(0, SUSPENSION_REST - suspensionLength);
       const springForce = Math.max(0, compression * SPRING_RATE - velocityAlongDown * DAMPING_RATE);
@@ -127,10 +131,18 @@ export class OffroadPhysics {
         this.force.copy(this.down).multiplyScalar(-springForce);
         this.chassis.addForceAtPoint(
           { x: this.force.x, y: this.force.y, z: this.force.z },
-          { x: this.contactPoint.x, y: this.contactPoint.y, z: this.contactPoint.z },
+          { x: this.origin.x, y: this.origin.y, z: this.origin.z },
           true,
         );
       }
+
+      // Tyre grip and drive forces use velocity at the actual contact patch.
+      const contactVelocity = this.chassis.velocityAtPoint({
+        x: this.contactPoint.x,
+        y: this.contactPoint.y,
+        z: this.contactPoint.z,
+      });
+      this.pointVelocity.set(contactVelocity.x, contactVelocity.y, contactVelocity.z);
 
       // Front axle steering rotates the tyre force direction with the steering input.
       const steerAngle = i % 2 === 0 ? steering * 0.42 : 0;
@@ -159,7 +171,7 @@ export class OffroadPhysics {
     }
   }
 
-  step(delta: number, throttle: number, steering: number): void {
+  step(delta: number, throttle: number, steering: number): boolean {
     this.accumulator = Math.min(this.accumulator + Math.min(delta, 0.05), FIXED_STEP * 4);
     while (this.accumulator >= FIXED_STEP) {
       this.chassis.resetForces(true);
@@ -168,6 +180,39 @@ export class OffroadPhysics {
       this.world.step();
       this.accumulator -= FIXED_STEP;
     }
+
+    // A sustained rollover triggers a controlled upright recovery instead of leaving
+    // the mission running with an unusable vehicle. Brief bumps do not trigger it.
+    const rotation = this.chassis.rotation();
+    this.bodyRotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
+    const upDot = this.up.set(0, 1, 0).applyQuaternion(this.bodyRotation).y;
+    if (upDot < 0.12) {
+      this.rolloverTimer += delta;
+    } else {
+      this.rolloverTimer = 0;
+    }
+    if (this.rolloverTimer >= ROLLOVER_RECOVERY_DELAY) {
+      this.recoverUpright();
+      return true;
+    }
+    return false;
+  }
+
+  private recoverUpright(): void {
+    const position = this.chassis.translation();
+    const rotation = this.chassis.rotation();
+    this.bodyRotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
+    const euler = new THREE.Euler().setFromQuaternion(this.bodyRotation, "YXZ");
+    const upright = new THREE.Quaternion().setFromAxisAngle(this.up.set(0, 1, 0), euler.y);
+    this.chassis.setTranslation({ x: position.x, y: Math.max(CHASSIS_CENTER_HEIGHT, position.y), z: position.z }, true);
+    this.chassis.setRotation({ x: upright.x, y: upright.y, z: upright.z, w: upright.w }, true);
+    this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.chassis.resetForces(true);
+    this.chassis.resetTorques(true);
+    this.wheels.forEach((wheel) => { wheel.suspensionLength = SUSPENSION_REST; });
+    this.accumulator = 0;
+    this.rolloverTimer = 0;
   }
 
   syncVisual(
@@ -205,5 +250,6 @@ export class OffroadPhysics {
     this.chassis.resetTorques(true);
     this.wheels.forEach((wheel) => { wheel.suspensionLength = SUSPENSION_REST; });
     this.accumulator = 0;
+    this.rolloverTimer = 0;
   }
 }
