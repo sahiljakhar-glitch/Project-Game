@@ -136,6 +136,14 @@ export class OffroadPhysics {
         );
       }
 
+      // Tyre grip and drive forces use velocity at the actual contact patch.
+      const contactVelocity = this.chassis.velocityAtPoint({
+        x: this.contactPoint.x,
+        y: this.contactPoint.y,
+        z: this.contactPoint.z,
+      });
+      this.pointVelocity.set(contactVelocity.x, contactVelocity.y, contactVelocity.z);
+
       // Front axle steering rotates the tyre force direction with the steering input.
       const steerAngle = i % 2 === 0 ? steering * 0.42 : 0;
       const wheelForward = this.forward.clone().applyAxisAngle(this.up, steerAngle).normalize();
