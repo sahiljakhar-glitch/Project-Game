@@ -16,7 +16,10 @@ export function createOffroadVehicle(): OffroadVehicle {
   const rubber = new THREE.MeshStandardMaterial({ color: 0x15191a, roughness: 0.98 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x343d3c, metalness: 0.62, roughness: 0.48 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xb6c3bf, metalness: 0.82, roughness: 0.24 });
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xffe7a5, emissive: 0xffc65c, emissiveIntensity: 0.65, roughness: 0.22 });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xffe7a5, emissive: 0xffc65c, emissiveIntensity: 0.85, roughness: 0.2 });
+  const windowTrim = new THREE.MeshStandardMaterial({ color: 0x10191a, roughness: 0.78 });
+  const seatMaterial = new THREE.MeshStandardMaterial({ color: 0x252e2d, roughness: 0.92 });
+  const detailPaint = new THREE.MeshStandardMaterial({ color: 0x3e5b5a, metalness: 0.42, roughness: 0.38 });
   const tailLamp = new THREE.MeshStandardMaterial({ color: 0x9e3024, emissive: 0x68160e, emissiveIntensity: 0.35 });
 
   const addBox = (parent: THREE.Object3D, size: [number, number, number], position: [number, number, number], material: THREE.Material, cast = true) => {
@@ -44,6 +47,42 @@ export function createOffroadVehicle(): OffroadVehicle {
     addBox(group, [0.12, 0.52, 0.07], [x * 1.04, 1.99, -0.20], darkPaint);
     addBox(group, [0.10, 0.08, 0.25], [x * 1.08, 1.78, -0.83], chrome);
     addBox(group, [0.22, 0.13, 0.12], [x * 1.15, 2.05, -1.10], darkPaint);
+  }
+
+  // Cabin details visible through the glazing: dashboard, seats and steering wheel.
+  addBox(group, [1.55, 0.18, 0.34], [0, 1.67, -0.86], seatMaterial, false);
+  for (const x of [-0.48, 0.48]) {
+    addBox(group, [0.48, 0.58, 0.42], [x, 1.72, 0.02], seatMaterial, false);
+    addBox(group, [0.48, 0.18, 0.42], [x, 2.02, 0.02], seatMaterial, false);
+  }
+  addBox(group, [0.10, 0.10, 0.40], [0, 1.77, -0.77], trim, false);
+  const steering = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 18), darkPaint);
+  steering.position.set(-0.48, 1.91, -0.72);
+  steering.rotation.y = Math.PI / 2;
+  group.add(steering);
+
+  // Side window panes, seals, door handles and subtle pressed body lines.
+  for (const side of [-1, 1]) {
+    for (const z of [-0.66, 0.34]) {
+      const pane = addBox(group, [0.035, 0.48, 0.78], [side * 0.985, 1.99, z], glass, false);
+      pane.material = glass;
+      addBox(group, [0.045, 0.055, 0.82], [side * 1.005, 2.25, z], windowTrim, false);
+      addBox(group, [0.045, 0.055, 0.82], [side * 1.005, 1.73, z], windowTrim, false);
+    }
+    addBox(group, [0.06, 0.09, 0.22], [side * 1.105, 1.39, -0.15], chrome, false);
+    addBox(group, [0.035, 0.025, 0.66], [side * 1.105, 1.02, 0.02], detailPaint, false);
+    // Functional-looking snorkel and mirror housing.
+    addBox(group, [0.10, 0.82, 0.12], [side * 1.03, 1.55, -1.32], darkPaint);
+    addBox(group, [0.20, 0.16, 0.25], [side * 1.13, 2.05, -1.02], trim);
+  }
+
+  // Raised front light bar and compact roof-mounted work lights.
+  addBox(group, [1.16, 0.08, 0.12], [0, 2.55, -0.78], trim);
+  for (const x of [-0.43, -0.14, 0.14, 0.43]) {
+    const workLight = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 12), lamp);
+    workLight.rotation.x = Math.PI / 2;
+    workLight.position.set(x, 2.57, -0.78);
+    group.add(workLight);
   }
 
   // Front fascia, grille, bumper, tow hooks and rear bumper.
@@ -95,6 +134,9 @@ export function createOffroadVehicle(): OffroadVehicle {
   const wheelGeometry = new THREE.CylinderGeometry(0.48, 0.48, 0.34, 20);
   const rimGeometry = new THREE.CylinderGeometry(0.245, 0.245, 0.355, 16);
   const hubGeometry = new THREE.CylinderGeometry(0.09, 0.09, 0.37, 12);
+  const treadGeometry = new THREE.BoxGeometry(0.30, 0.075, 0.105);
+  const treadMaterial = new THREE.MeshStandardMaterial({ color: 0x202525, roughness: 1 });
+  const treadDummy = new THREE.Object3D();
   for (const x of [-1.13, 1.13]) {
     for (const z of [-1.25, 1.25]) {
       const pivot = new THREE.Group();
@@ -106,6 +148,19 @@ export function createOffroadVehicle(): OffroadVehicle {
       tyre.rotation.z = Math.PI / 2;
       tyre.castShadow = true;
       wheelAssembly.add(tyre);
+      // Chunky all-terrain tread blocks batched into one draw call per tyre.
+      const treadMesh = new THREE.InstancedMesh(treadGeometry, treadMaterial, 24);
+      for (let tread = 0; tread < 24; tread++) {
+        const angle = (tread / 24) * Math.PI * 2;
+        treadDummy.position.set(0, Math.sin(angle) * 0.475, Math.cos(angle) * 0.475);
+        treadDummy.rotation.set(angle, 0, 0);
+        treadDummy.scale.set(1, 1, 1);
+        treadDummy.updateMatrix();
+        treadMesh.setMatrixAt(tread, treadDummy.matrix);
+      }
+      treadMesh.instanceMatrix.needsUpdate = true;
+      treadMesh.castShadow = true;
+      wheelAssembly.add(treadMesh);
       const rim = new THREE.Mesh(rimGeometry, chrome);
       rim.rotation.z = Math.PI / 2;
       wheelAssembly.add(rim);
